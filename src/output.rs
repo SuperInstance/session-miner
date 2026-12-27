@@ -1,6 +1,7 @@
 use anyhow::Result;
 use comfy_table::{Cell, ContentArrangement, Table};
 
+use crate::models::clip;
 use crate::models::*;
 
 pub fn print_tools(result: &ToolsResult, format: &str) -> Result<()> {
@@ -15,7 +16,7 @@ pub fn print_tools(result: &ToolsResult, format: &str) -> Result<()> {
     table.set_content_arrangement(ContentArrangement::Dynamic);
     table.set_header(vec!["Tool", "Count"]);
     for tc in &result.top_tools {
-        table.add_row(vec![Cell::new(&tc.tool), Cell::new(&tc.count)]);
+        table.add_row(vec![Cell::new(&tc.tool), Cell::new(tc.count)]);
     }
     println!("{table}");
 
@@ -27,11 +28,11 @@ pub fn print_tools(result: &ToolsResult, format: &str) -> Result<()> {
         table.set_header(vec!["Command", "Count"]);
         for ep in result.exec_patterns.iter().take(15) {
             let cmd = if ep.command.len() > 80 {
-                format!("{}...", &ep.command[..77])
+                format!("{}...", clip(&ep.command, 77))
             } else {
                 ep.command.clone()
             };
-            table.add_row(vec![Cell::new(&cmd), Cell::new(&ep.count)]);
+            table.add_row(vec![Cell::new(&cmd), Cell::new(ep.count)]);
         }
         println!("{table}");
     }
@@ -45,7 +46,7 @@ pub fn print_tools(result: &ToolsResult, format: &str) -> Result<()> {
         for seq in result.tool_sequences.iter().take(10) {
             table.add_row(vec![
                 Cell::new(seq.sequence.join(" → ")),
-                Cell::new(&seq.count),
+                Cell::new(seq.count),
             ]);
         }
         println!("{table}");
@@ -92,14 +93,14 @@ pub fn print_errors(result: &ErrorsResult) -> Result<()> {
         table.set_header(vec!["Tool", "Error", "Count"]);
         for ep in &result.error_patterns {
             let msg = if ep.error_snippet.len() > 60 {
-                format!("{}...", &ep.error_snippet[..57])
+                format!("{}...", clip(&ep.error_snippet, 57))
             } else {
                 ep.error_snippet.clone()
             };
             table.add_row(vec![
                 Cell::new(&ep.tool),
                 Cell::new(&msg),
-                Cell::new(&ep.count),
+                Cell::new(ep.count),
             ]);
         }
         println!("{table}");
@@ -112,7 +113,7 @@ pub fn print_errors(result: &ErrorsResult) -> Result<()> {
         table.set_header(vec!["Error Type", "Fix Tool", "Fix Action", "Occurrences"]);
         for fp in &result.fix_patterns {
             let action = if fp.fix_action.len() > 50 {
-                format!("{}...", &fp.fix_action[..47])
+                format!("{}...", clip(&fp.fix_action, 47))
             } else {
                 fp.fix_action.clone()
             };
@@ -142,7 +143,7 @@ pub fn print_recommendations(result: &RecommendationsResult) -> Result<()> {
             "MEDIUM" => "🟡",
             _ => "🟢",
         };
-        println!("{}. {} {} {}", i + 1, impact_icon, rec.title, "");
+        println!("{}. {} {} ", i + 1, impact_icon, rec.title);
         println!("   {}", rec.description);
         println!("   Evidence: {}", rec.evidence);
         println!();
@@ -158,7 +159,7 @@ pub fn print_timeline(result: &TimelineResult) -> Result<()> {
     table.set_header(vec!["Session ID", "Start", "End", "Events", "Model"]);
     for st in &result.sessions {
         let id_short = if st.session_id.len() > 12 {
-            &st.session_id[..12]
+            clip(&st.session_id, 12)
         } else {
             &st.session_id
         };
@@ -221,7 +222,7 @@ pub fn print_costs(result: &CostResult) -> Result<()> {
     ]);
     for sc in &result.sessions {
         let id_short = if sc.session_id.len() > 12 {
-            &sc.session_id[..12]
+            clip(&sc.session_id, 12)
         } else {
             &sc.session_id
         };

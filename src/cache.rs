@@ -8,7 +8,8 @@ pub struct SessionCache {
 
 impl SessionCache {
     pub fn new() -> Self {
-        let cache_dir = PathBuf::from("/tmp/session-miner-cache");
+        // Inside the user's own directory: the cache holds session text.
+        let cache_dir = default_cache_dir();
         fs::create_dir_all(&cache_dir).ok();
         Self { cache_dir }
     }
@@ -42,7 +43,15 @@ impl SessionCache {
 
     fn cache_path(&self, file_name: &str) -> PathBuf {
         let safe_name = file_name.replace('/', "_");
-        self.cache_dir.join(format!("{}.cache", safe_name))
+        self.cache_dir.join(format!("{}.v2.cache", safe_name))
+    }
+}
+
+fn default_cache_dir() -> PathBuf {
+    match std::env::var("HOME") {
+        Ok(home) if !home.is_empty() => PathBuf::from(home).join(".cache/session-miner"),
+        // With no HOME there is no private place, so nothing is cached.
+        _ => PathBuf::from("/dev/null/session-miner"),
     }
 }
 

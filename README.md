@@ -154,7 +154,7 @@ Sessions are read from `~/.openclaw/agents/main/sessions/`. Files are filtered t
 
 ### Caching
 
-Parsed results are cached in `/tmp/session-miner-cache/` as serialized JSON. Cache entries are invalidated when the source file is newer than the cache file.
+Parsed results are cached in `~/.cache/session-miner/` as serialized JSON. Cache entries are invalidated when the source file is newer than the cache file.
 
 ## Architecture
 
