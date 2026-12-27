@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 
-
 use crate::models::*;
 
 /// Analyze tool call frequency and patterns
@@ -13,7 +12,12 @@ pub fn analyze_tools(sessions: &[Session]) -> ToolsResult {
         let mut current_seq: Vec<String> = Vec::new();
 
         for event in &session.events {
-            if let SessionEvent::ToolCall { tool_name, arguments, .. } = event {
+            if let SessionEvent::ToolCall {
+                tool_name,
+                arguments,
+                ..
+            } = event
+            {
                 *tool_counts.entry(tool_name.clone()).or_insert(0) += 1;
 
                 // Track exec command patterns
@@ -87,7 +91,12 @@ pub fn analyze_workflows(sessions: &[Session]) -> WorkflowsResult {
         let mut current_flow: Vec<String> = Vec::new();
 
         for event in &session.events {
-            if let SessionEvent::ToolCall { tool_name, arguments, .. } = event {
+            if let SessionEvent::ToolCall {
+                tool_name,
+                arguments,
+                ..
+            } = event
+            {
                 let step = if tool_name == "exec" {
                     extract_command(arguments)
                         .map(|c| normalize_workflow_step(&c))
@@ -102,7 +111,10 @@ pub fn analyze_workflows(sessions: &[Session]) -> WorkflowsResult {
         if current_flow.len() >= 2 {
             // Hash the flow pattern to find repeats
             let pattern_key = current_flow.join("|");
-            workflow_raw.entry(pattern_key).or_default().push(current_flow);
+            workflow_raw
+                .entry(pattern_key)
+                .or_default()
+                .push(current_flow);
         }
     }
 
@@ -161,7 +173,12 @@ pub fn analyze_errors(sessions: &[Session]) -> ErrorsResult {
 
                 // Look for the next tool call after error as potential fix
                 for j in (i + 1)..events.len().min(i + 4) {
-                    if let SessionEvent::ToolCall { tool_name, arguments, .. } = events[j] {
+                    if let SessionEvent::ToolCall {
+                        tool_name,
+                        arguments,
+                        ..
+                    } = events[j]
+                    {
                         let fix_action = if tool_name == "exec" {
                             extract_command(arguments).unwrap_or_default()
                         } else {
@@ -197,12 +214,14 @@ pub fn analyze_errors(sessions: &[Session]) -> ErrorsResult {
 
     let mut fix_patterns: Vec<FixPattern> = fix_counts
         .into_iter()
-        .map(|((error_type, fix_tool, fix_action), occurrences)| FixPattern {
-            error_type,
-            fix_tool,
-            fix_action,
-            occurrences,
-        })
+        .map(
+            |((error_type, fix_tool, fix_action), occurrences)| FixPattern {
+                error_type,
+                fix_tool,
+                fix_action,
+                occurrences,
+            },
+        )
         .collect::<Vec<_>>();
     fix_patterns.sort_by(|a, b| b.occurrences.cmp(&a.occurrences));
     let fix_patterns = fix_patterns.into_iter().take(15).collect();
@@ -305,7 +324,15 @@ pub fn generate_recommendations(sessions: &[Session]) -> RecommendationsResult {
 
     // Deduplicate and sort by impact
     recommendations.sort_by(|a, b| {
-        let order = |s: &str| if s == "HIGH" { 0 } else if s == "MEDIUM" { 1 } else { 2 };
+        let order = |s: &str| {
+            if s == "HIGH" {
+                0
+            } else if s == "MEDIUM" {
+                1
+            } else {
+                2
+            }
+        };
         order(&a.impact).cmp(&order(&b.impact))
     });
 
@@ -523,13 +550,19 @@ fn extract_hour(timestamp: &str) -> Option<u32> {
 fn derive_workflow_name(pattern: &[String]) -> String {
     let keywords: Vec<&str> = pattern.iter().map(|s| s.as_str()).collect();
 
-    if keywords.iter().any(|k| k.contains("cargo")) && keywords.iter().any(|k| k.contains("git push")) {
+    if keywords.iter().any(|k| k.contains("cargo"))
+        && keywords.iter().any(|k| k.contains("git push"))
+    {
         return "build-test-push".into();
     }
-    if keywords.iter().any(|k| k.contains("cargo test")) && keywords.iter().any(|k| k.contains("cargo build")) {
+    if keywords.iter().any(|k| k.contains("cargo test"))
+        && keywords.iter().any(|k| k.contains("cargo build"))
+    {
         return "build-test cycle".into();
     }
-    if keywords.iter().any(|k| k.contains("git add")) && keywords.iter().any(|k| k.contains("git commit")) {
+    if keywords.iter().any(|k| k.contains("git add"))
+        && keywords.iter().any(|k| k.contains("git commit"))
+    {
         return "git-commit workflow".into();
     }
     if keywords.iter().any(|k| k.contains("read")) && keywords.iter().any(|k| k.contains("edit")) {
@@ -540,10 +573,13 @@ fn derive_workflow_name(pattern: &[String]) -> String {
     }
 
     // Default: join first 3 steps
-    pattern.iter().take(3).cloned().collect::<Vec<_>>().join(" → ")
+    pattern
+        .iter()
+        .take(3)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(" → ")
 }
-
-
 
 #[cfg(test)]
 mod tests {
@@ -600,7 +636,10 @@ mod tests {
             tc("exec", r#"{"command":"cargo build"}"#),
         ])];
         let result = analyze_tools(&sessions);
-        assert!(result.exec_patterns.iter().any(|p| p.command.contains("cargo test")));
+        assert!(result
+            .exec_patterns
+            .iter()
+            .any(|p| p.command.contains("cargo test")));
     }
 
     #[test]
@@ -616,7 +655,10 @@ mod tests {
             ]),
         ];
         let result = analyze_tools(&sessions);
-        assert!(result.tool_sequences.iter().any(|s| s.sequence == vec!["exec", "write"]));
+        assert!(result
+            .tool_sequences
+            .iter()
+            .any(|s| s.sequence == vec!["exec", "write"]));
     }
 
     #[test]
@@ -702,7 +744,13 @@ mod tests {
 
     #[test]
     fn test_derive_workflow_name() {
-        assert_eq!(derive_workflow_name(&["cargo test".into(), "git push".into()]), "build-test-push");
-        assert_eq!(derive_workflow_name(&["read".into(), "edit".into()]), "read-edit cycle");
+        assert_eq!(
+            derive_workflow_name(&["cargo test".into(), "git push".into()]),
+            "build-test-push"
+        );
+        assert_eq!(
+            derive_workflow_name(&["read".into(), "edit".into()]),
+            "read-edit cycle"
+        );
     }
 }

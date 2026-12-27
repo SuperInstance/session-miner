@@ -1,7 +1,7 @@
+mod analysis;
+mod cache;
 mod jsonl;
 mod models;
-mod cache;
-mod analysis;
 mod output;
 
 use anyhow::{Context, Result};
@@ -13,7 +13,11 @@ use crate::cache::SessionCache;
 use crate::models::Session;
 
 #[derive(Parser)]
-#[command(name = "session-miner", version, about = "Mine OpenClaw sessions for behavioral patterns")]
+#[command(
+    name = "session-miner",
+    version,
+    about = "Mine OpenClaw sessions for behavioral patterns"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -79,7 +83,9 @@ fn load_sessions(count: usize) -> Result<Vec<Session>> {
         .filter(|e| {
             let name = e.file_name();
             let name = name.to_string_lossy();
-            name.ends_with(".jsonl") && !name.ends_with(".trajectory.jsonl") && !name.contains(".deleted.")
+            name.ends_with(".jsonl")
+                && !name.ends_with(".trajectory.jsonl")
+                && !name.contains(".deleted.")
         })
         .collect();
 
@@ -122,7 +128,9 @@ fn load_all_sessions() -> Result<Vec<Session>> {
         .filter(|e| {
             let name = e.file_name();
             let name = name.to_string_lossy();
-            name.ends_with(".jsonl") && !name.ends_with(".trajectory.jsonl") && !name.contains(".deleted.")
+            name.ends_with(".jsonl")
+                && !name.ends_with(".trajectory.jsonl")
+                && !name.contains(".deleted.")
         })
         .collect();
 

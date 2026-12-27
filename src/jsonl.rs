@@ -1,5 +1,5 @@
-use std::io::{BufRead, BufReader};
 use std::fs::File;
+use std::io::{BufRead, BufReader};
 
 use crate::models::*;
 
@@ -278,7 +278,9 @@ pub fn extract_json_number(json: &str, key: &str) -> f64 {
     let rest = json[val_start..].trim_start();
 
     let end = rest
-        .find(|c: char| !c.is_ascii_digit() && c != '.' && c != '-' && c != 'e' && c != 'E' && c != '+')
+        .find(|c: char| {
+            !c.is_ascii_digit() && c != '.' && c != '-' && c != 'e' && c != 'E' && c != '+'
+        })
         .unwrap_or(rest.len().min(20));
 
     rest[..end].parse().unwrap_or(0.0)
@@ -295,20 +297,29 @@ mod tests {
     #[test]
     fn test_extract_string_simple() {
         let json = r#"{"type":"session","version":3}"#;
-        assert_eq!(extract_json_string(json, "type"), Some("session".to_string()));
+        assert_eq!(
+            extract_json_string(json, "type"),
+            Some("session".to_string())
+        );
         assert_eq!(extract_json_string(json, "version"), None); // not a string
     }
 
     #[test]
     fn test_extract_string_with_escapes() {
         let json = r#"{"text":"hello \"world\" bye"}"#;
-        assert_eq!(extract_json_string(json, "text"), Some("hello \"world\" bye".to_string()));
+        assert_eq!(
+            extract_json_string(json, "text"),
+            Some("hello \"world\" bye".to_string())
+        );
     }
 
     #[test]
     fn test_extract_string_with_newlines() {
         let json = r#"{"text":"line1\nline2"}"#;
-        assert_eq!(extract_json_string(json, "text"), Some("line1\nline2".to_string()));
+        assert_eq!(
+            extract_json_string(json, "text"),
+            Some("line1\nline2".to_string())
+        );
     }
 
     #[test]
@@ -386,6 +397,9 @@ mod tests {
 
         let file = std::fs::File::open(&file_path).unwrap();
         let session = parse_session(file, "test.jsonl").unwrap();
-        assert!(session.events.iter().any(|e| matches!(e, SessionEvent::Compaction { .. })));
+        assert!(session
+            .events
+            .iter()
+            .any(|e| matches!(e, SessionEvent::Compaction { .. })));
     }
 }
