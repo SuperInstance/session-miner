@@ -162,3 +162,12 @@ pub struct SessionCost {
     pub cache_read: u64,
     pub estimated_cost: f64,
 }
+
+/// At most `max` bytes of `s`, cut between characters.
+pub fn clip(s: &str, max: usize) -> &str {
+    let mut end = max.min(s.len());
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    &s[..end]
+}

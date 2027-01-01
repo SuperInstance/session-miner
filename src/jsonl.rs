@@ -1,5 +1,5 @@
-use std::io::{BufRead, BufReader};
 use std::fs::File;
+use std::io::{BufRead, BufReader};
 
 use crate::models::*;
 
@@ -70,9 +70,9 @@ fn parse_message(line: &str, session: &mut Session) -> anyhow::Result<()> {
     // Extract usage data if present (from assistant messages)
     if role.as_deref() == Some("assistant") {
         if let Some(usage) = extract_usage(line) {
-            session.total_input_tokens += usage.input;
-            session.total_output_tokens += usage.output;
-            session.total_cache_read += usage.cache_read;
+            session.total_input_tokens = session.total_input_tokens.saturating_add(usage.input);
+            session.total_output_tokens = session.total_output_tokens.saturating_add(usage.output);
+            session.total_cache_read = session.total_cache_read.saturating_add(usage.cache_read);
             session.total_cost += usage.cost;
         }
     }
@@ -110,32 +110,25 @@ struct ToolCallExtract {
 }
 
 fn extract_tool_calls(line: &str) -> Vec<ToolCallExtract> {
-    let mut results = Vec::new();
-    let mut search_from = 0;
-
-    while let Some(pos) = line[search_from..].find("\"type\":\"toolCall\"") {
-        let region_start = search_from + pos;
-        // Find the boundaries of this JSON object
-        let obj_start = line[..region_start].rfind('{').unwrap_or(0);
-        // Find the matching closing brace
-        let obj_end = find_closing_brace(line, obj_start);
-
-        if obj_end > obj_start {
-            let obj_str = &line[obj_start..=obj_end];
-            let name = extract_json_string(obj_str, "name").unwrap_or_default();
-            let args = extract_json_string(obj_str, "arguments").unwrap_or_default();
-            if !name.is_empty() {
-                results.push(ToolCallExtract { name, args });
-            }
-        }
-
-        search_from = region_start + 20;
-        if search_from >= line.len() {
-            break;
-        }
-    }
-
-    results
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(line) else {
+        return Vec::new();
+    };
+    let blocks = value["message"]["content"].as_array();
+    blocks
+        .into_iter()
+        .flatten()
+        .filter(|b| b["type"] == "toolCall")
+        .filter_map(|b| {
+            let name = b["name"].as_str().filter(|n| !n.is_empty())?.to_string();
+            // Arguments arrive as an object, or as a string holding one.
+            let args = match &b["arguments"] {
+                serde_json::Value::String(s) => s.clone(),
+                serde_json::Value::Null => String::new(),
+                other => other.to_string(),
+            };
+            Some(ToolCallExtract { name, args })
+        })
+        .collect()
 }
 
 fn find_closing_brace(s: &str, start: usize) -> usize {
@@ -144,8 +137,7 @@ fn find_closing_brace(s: &str, start: usize) -> usize {
     let mut in_string = false;
     let mut escape = false;
 
-    for i in start..bytes.len() {
-        let ch = bytes[i];
+    for (i, &ch) in bytes.iter().enumerate().skip(start) {
         if escape {
             escape = false;
             continue;
@@ -215,7 +207,7 @@ fn extract_text_from_content(line: &str) -> String {
         if text.len() < 500 {
             return text;
         }
-        return format!("{}...", &text[..500]);
+        return format!("{}...", clip(&text, 500));
     }
     String::new()
 }
@@ -241,31 +233,15 @@ pub fn extract_json_string(json: &str, key: &str) -> Option<String> {
     }
 
     let bytes = rest.as_bytes();
-    let mut result = String::new();
     let mut i = 1; // skip opening quote
     while i < bytes.len() {
-        if bytes[i] == b'\\' && i + 1 < bytes.len() {
-            match bytes[i + 1] {
-                b'"' => result.push('"'),
-                b'\\' => result.push('\\'),
-                b'n' => result.push('\n'),
-                b'r' => result.push('\r'),
-                b't' => result.push('\t'),
-                _ => {
-                    result.push(bytes[i] as char);
-                    result.push(bytes[i + 1] as char);
-                }
-            }
-            i += 2;
-            continue;
+        match bytes[i] {
+            b'\\' => i += 2,
+            b'"' => return serde_json::from_str(&rest[..=i]).ok(),
+            _ => i += 1,
         }
-        if bytes[i] == b'"' {
-            return Some(result);
-        }
-        result.push(bytes[i] as char);
-        i += 1;
     }
-    Some(result)
+    None
 }
 
 /// Extract a numeric value for a given key.
@@ -278,7 +254,9 @@ pub fn extract_json_number(json: &str, key: &str) -> f64 {
     let rest = json[val_start..].trim_start();
 
     let end = rest
-        .find(|c: char| !c.is_ascii_digit() && c != '.' && c != '-' && c != 'e' && c != 'E' && c != '+')
+        .find(|c: char| {
+            !c.is_ascii_digit() && c != '.' && c != '-' && c != 'e' && c != 'E' && c != '+'
+        })
         .unwrap_or(rest.len().min(20));
 
     rest[..end].parse().unwrap_or(0.0)
@@ -295,20 +273,29 @@ mod tests {
     #[test]
     fn test_extract_string_simple() {
         let json = r#"{"type":"session","version":3}"#;
-        assert_eq!(extract_json_string(json, "type"), Some("session".to_string()));
+        assert_eq!(
+            extract_json_string(json, "type"),
+            Some("session".to_string())
+        );
         assert_eq!(extract_json_string(json, "version"), None); // not a string
     }
 
     #[test]
     fn test_extract_string_with_escapes() {
         let json = r#"{"text":"hello \"world\" bye"}"#;
-        assert_eq!(extract_json_string(json, "text"), Some("hello \"world\" bye".to_string()));
+        assert_eq!(
+            extract_json_string(json, "text"),
+            Some("hello \"world\" bye".to_string())
+        );
     }
 
     #[test]
     fn test_extract_string_with_newlines() {
         let json = r#"{"text":"line1\nline2"}"#;
-        assert_eq!(extract_json_string(json, "text"), Some("line1\nline2".to_string()));
+        assert_eq!(
+            extract_json_string(json, "text"),
+            Some("line1\nline2".to_string())
+        );
     }
 
     #[test]
@@ -386,6 +373,9 @@ mod tests {
 
         let file = std::fs::File::open(&file_path).unwrap();
         let session = parse_session(file, "test.jsonl").unwrap();
-        assert!(session.events.iter().any(|e| matches!(e, SessionEvent::Compaction { .. })));
+        assert!(session
+            .events
+            .iter()
+            .any(|e| matches!(e, SessionEvent::Compaction { .. })));
     }
 }
