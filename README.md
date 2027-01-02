@@ -5,9 +5,30 @@ A Rust CLI tool that mines OpenClaw session transcripts for behavioral patterns 
 ## Installation
 
 ```bash
-cargo build --release
-# Binary at target/release/session-miner
+cargo install session-miner
 ```
+
+or from a clone: `cargo build --release`, which puts it at `target/release/session-miner`.
+
+## Try it on the sample
+
+You don't need OpenClaw for this. The repository holds two short made-up sessions, in the
+folder layout OpenClaw uses, and the tool looks under `$HOME`:
+
+```bash
+git clone https://github.com/SuperInstance/session-miner
+cd session-miner
+cargo build --release
+HOME=$PWD/examples/home ./target/release/session-miner tools
+HOME=$PWD/examples/home ./target/release/session-miner errors
+```
+
+The first shows that `cargo test` was run four times, the second that one test failure came
+up twice and `edit` was used right after it both times.
+
+**What it reads:** only the files in `~/.openclaw/agents/main/sessions/`. It sends nothing
+anywhere. It keeps what it has read in `~/.cache/session-miner/`, which therefore holds
+text from your sessions; delete that folder whenever you like.
 
 ## Usage
 
@@ -179,15 +200,20 @@ src/
 ## Development
 
 ```bash
-# Run tests (24 tests)
+# Run tests
 cargo test
 
 # Build release
 cargo build --release
 
-# Run with logging
-RUST_LOG=debug cargo run -- tools --sessions 5
+# Run from the source
+cargo run -- tools --sessions 5
 ```
+
+## Where it fits
+
+- [plato-afterlife](https://github.com/SuperInstance/plato-afterlife) can keep the lessons you find here, and lets unused ones fade.
+- [plato-tile-batch](https://github.com/SuperInstance/plato-tile-batch) checks and cleans question-and-answer records, if you turn sessions into those.
 
 ## License
 
